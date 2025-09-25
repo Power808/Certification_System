@@ -1,0 +1,539 @@
+﻿@page "/attendees/{SessionId:guid}/{CourseId:guid}"
+@using CertificateManagement.Client.Dtos
+@using CertificateManagement.Dtos
+@inject HttpClient Http
+@inject IJSRuntime JSRuntime
+@inject NavigationManager NavManager
+
+<div class="attendees-container">
+    <div class="attendees-header">
+        <h1>List of Attendees</h1>
+        <div class="header-actions">
+            <button class="btn-back" @onclick="@(() => NavManager.NavigateTo($"/addcourses/{SessionId}"))">
+                ← Back to Courses
+            </button>
+            <button class="btn-add-attendee" @onclick="ShowAddAttendeeModal">
+                Add Attendee
+            </button>
+        </div>
+    </div>
+
+    @if (session != null && course != null)
+    {
+        <div class="session-summary">
+            <div class="session-info">
+                <div class="session-title">@course.CourseName</div>
+                <div class="session-subtitle">@session.Venue • @session.TrainingDate.ToString("dd MMM yyyy")</div>
+            </div>
+        </div>
+    }
+
+    @if (attendees == null)
+    {
+        <div class="loading-state">
+            <p><em>Loading attendees...</em></p>
+        </div>
+    }
+    else if (!FilteredAttendees.Any())
+    {
+        <div class="empty-state">
+            <p>No attendees found.</p>
+        </div>
+    }
+    else
+    {
+        <div class="table-container">
+            <!-- SEARCH: placed above the table header as requested -->
+            <div class="table-controls" style="display:flex;justify-content:flex-end;margin-bottom:0.75rem;">
+                <input type="text"
+                       class="form-control search-box"
+                       placeholder="Search attendees..."
+                       @bind="searchTerm"
+                       @bind:event="oninput"
+                       style="max-width:320px;" />
+            </div>
+
+            <table class="attendees-table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Surname</th>
+                        <th>Persal Number</th>
+                        <th>School Name</th>
+                        <th>Contact Number</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var attendee in FilteredAttendees)
+                    {
+                        <tr class="attendee-row" @onclick="(() => ShowAttendeeDetails(attendee))" style="cursor:pointer;">
+                            <td>@attendee.Name</td>
+                            <td>@attendee.Surname</td>
+                            <td>@attendee.PersalNumber</td>
+                            <td>@attendee.SchoolName</td>
+                            <td>@attendee.ContactNumber</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@* Add Attendee Modal *@
+@if (showAddAttendeeModal)
+{
+    <div class="modal-backdrop" @onclick="CloseAddAttendeeModal">
+        <div class="modal-content add-attendee-modal" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <h3>Add New Attendee</h3>
+                <button class="close-btn-x" @onclick="CloseAddAttendeeModal">×</button>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="attendee-name">Name *</label>
+                    <input type="text" id="attendee-name" class="form-control" placeholder="Enter first name" @bind="newAttendee.Name" />
+                </div>
+                <div class="form-group">
+                    <label for="attendee-surname">Surname *</label>
+                    <input type="text" id="attendee-surname" class="form-control" placeholder="Enter surname" @bind="newAttendee.Surname" />
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="attendee-persal">Persal Number (8 digits) *</label>
+                    <input type="text" id="attendee-persal" class="form-control" placeholder="e.g. 12345678" @bind="newAttendee.PersalNumber" maxlength="8" />
+                </div>
+                <div class="form-group">
+                    <label for="attendee-contact">Contact Number (10 digits) *</label>
+                    <input type="text" id="attendee-contact" class="form-control" placeholder="e.g. 0821234567" @bind="newAttendee.ContactNumber" maxlength="10" />
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="attendee-school">School Name *</label>
+                    <select id="attendee-school" class="form-control" @bind="newAttendee.SchoolName">
+                        <option value="">Select School</option>
+                        @foreach (var school in schools)
+                        {
+                            <option value="@school.SchoolName">@school.SchoolName</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrEmpty(errorMessage))
+            {
+                <div class="error-message">
+                    <p style="color: red; margin: 10px 0;">@errorMessage</p>
+                </div>
+            }
+
+            <div class="modal-actions">
+                <button class="btn-cancel" @onclick="CloseAddAttendeeModal">Cancel</button>
+                <button class="btn-save" @onclick="SaveAttendee" disabled="@isSaving">
+                    @if (isSaving)
+                    {
+                        <span>Saving...</span>
+                    }
+                    else
+                    {
+                        <span>Save Attendee</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@* Attendee Details Modal *@
+@if (showAttendeeDetailsModal && selectedAttendee != null)
+{
+    <div class="modal-backdrop" @onclick="CloseAttendeeDetailsModal">
+        <div class="modal-content attendee-details-modal" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <h3>Attendee Details</h3>
+                <button class="close-btn-x" @onclick="CloseAttendeeDetailsModal">×</button>
+            </div>
+
+            <div class="attendee-details">
+                <div class="detail-row">
+                    <div class="detail-group">
+                        <label>Name</label>
+                        <span>@selectedAttendee.Name</span>
+                    </div>
+                    <div class="detail-group">
+                        <label>Surname</label>
+                        <span>@selectedAttendee.Surname</span>
+                    </div>
+                </div>
+
+                <div class="detail-row">
+                    <div class="detail-group">
+                        <label>Persal Number</label>
+                        <span>@selectedAttendee.PersalNumber</span>
+                    </div>
+                    <div class="detail-group">
+                        <label>Contact Number</label>
+                        <span>@selectedAttendee.ContactNumber</span>
+                    </div>
+                </div>
+
+                <div class="detail-row">
+                    <div class="detail-group">
+                        <label>School Name</label>
+                        <span>@selectedAttendee.SchoolName</span>
+                    </div>
+                </div>
+
+                <div class="detail-row">
+                    <div class="detail-group">
+                        <label>Date Created</label>
+                        <span>@selectedAttendee.DateCreated.ToString("dd MMMM yyyy")</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn-cancel" @onclick="CloseAttendeeDetailsModal">Close</button>
+                <button class="btn-edit" @onclick="ShowEditAttendeeModal">Edit</button>
+                <button class="btn-delete" @onclick="DeleteAttendee" disabled="@isDeleting">
+                    @if (isDeleting)
+                    {
+                        <span>Deleting...</span>
+                    }
+                    else
+                    {
+                        <span>Delete</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@* Edit Attendee Modal *@
+@if (showEditAttendeeModal && selectedAttendee != null)
+{
+    <div class="modal-backdrop" @onclick="CloseEditAttendeeModal">
+        <div class="modal-content add-attendee-modal" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <h3>Edit Attendee</h3>
+                <button class="close-btn-x" @onclick="CloseEditAttendeeModal">×</button>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="edit-attendee-name">Name *</label>
+                    <input type="text" id="edit-attendee-name" class="form-control" placeholder="Enter first name" @bind="editAttendee.Name" />
+                </div>
+                <div class="form-group">
+                    <label for="edit-attendee-surname">Surname *</label>
+                    <input type="text" id="edit-attendee-surname" class="form-control" placeholder="Enter surname" @bind="editAttendee.Surname" />
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="edit-attendee-persal">Persal Number (8 digits) *</label>
+                    <input type="text" id="edit-attendee-persal" class="form-control" placeholder="e.g. 12345678" @bind="editAttendee.PersalNumber" maxlength="8" />
+                </div>
+                <div class="form-group">
+                    <label for="edit-attendee-contact">Contact Number (10 digits) *</label>
+                    <input type="text" id="edit-attendee-contact" class="form-control" placeholder="e.g. 0821234567" @bind="editAttendee.ContactNumber" maxlength="10" />
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="edit-attendee-school">School Name *</label>
+                    <select id="edit-attendee-school" class="form-control" @bind="editAttendee.SchoolName">
+                        <option value="">Select School</option>
+                        @foreach (var school in schools)
+                        {
+                            <option value="@school.SchoolName">@school.SchoolName</option>
+                        }
+                    </select>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrEmpty(editErrorMessage))
+            {
+                <div class="error-message">
+                    <p style="color: red; margin: 10px 0;">@editErrorMessage</p>
+                </div>
+            }
+
+            <div class="modal-actions">
+                <button class="btn-cancel" @onclick="CloseEditAttendeeModal">Cancel</button>
+                <button class="btn-save" @onclick="UpdateAttendee" disabled="@isUpdating">
+                    @if (isUpdating)
+                    {
+                        <span>Updating...</span>
+                    }
+                    else
+                    {
+                        <span>Update Attendee</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid SessionId { get; set; }
+    [Parameter] public Guid CourseId { get; set; }
+
+    private SessionDto? session;
+    private CourseDto? course;
+    private List<AttendeeDto> attendees = new();
+    private List<SchoolDto> schools = new();
+
+    private string searchTerm = string.Empty;
+
+    private IEnumerable<AttendeeDto> FilteredAttendees =>
+        string.IsNullOrWhiteSpace(searchTerm)
+        ? attendees
+        : attendees.Where(a =>
+            (a.Name ?? string.Empty).Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+            (a.Surname ?? string.Empty).Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+            (a.PersalNumber ?? string.Empty).Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+            (a.SchoolName ?? string.Empty).Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+            (a.ContactNumber ?? string.Empty).Contains(searchTerm, StringComparison.OrdinalIgnoreCase));
+
+    private bool showAddAttendeeModal = false;
+    private bool showAttendeeDetailsModal = false;
+    private bool showEditAttendeeModal = false;
+    private bool isSaving = false;
+    private bool isUpdating = false;
+    private bool isDeleting = false;
+
+    private AttendeeDto newAttendee = new();
+    private AttendeeDto editAttendee = new();
+    private AttendeeDto? selectedAttendee;
+    private string errorMessage = string.Empty;
+    private string editErrorMessage = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+        await LoadSchools();
+    }
+
+    private async Task LoadData()
+    {
+        try
+        {
+            // Load session data
+            session = await Http.GetFromJsonAsync<SessionDto>($"api/sessions/{SessionId}");
+
+            // Load course data
+            course = await Http.GetFromJsonAsync<CourseDto>($"api/courses/{CourseId}");
+
+            // Load attendees for this session and course
+            attendees = await Http.GetFromJsonAsync<List<AttendeeDto>>(
+                $"api/sessions/{SessionId}/courses/{CourseId}/attendees"
+            ) ?? new List<AttendeeDto>();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error loading data: {ex.Message}");
+            attendees = new List<AttendeeDto>();
+        }
+    }
+
+    private async Task LoadSchools()
+    {
+        try
+        {
+            if (session != null && session.CircuitsID != Guid.Empty)
+            {
+                schools = await Http.GetFromJsonAsync<List<SchoolDto>>($"api/schools/{session.CircuitsID}") ?? new List<SchoolDto>();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error loading schools: {ex.Message}");
+            schools = new List<SchoolDto>();
+        }
+    }
+
+    private void ShowAddAttendeeModal()
+    {
+        newAttendee = new AttendeeDto
+        {
+            SessionsID = SessionId,
+            CoursesID = CourseId,
+            DateCreated = DateTime.Now
+        };
+        errorMessage = string.Empty;
+        showAddAttendeeModal = true;
+    }
+
+    private void CloseAddAttendeeModal()
+    {
+        showAddAttendeeModal = false;
+        newAttendee = new AttendeeDto();
+        errorMessage = string.Empty;
+    }
+
+    private async Task SaveAttendee()
+    {
+        errorMessage = string.Empty;
+
+        if (!ValidateAttendee(newAttendee, ref errorMessage))
+        {
+            return;
+        }
+
+        isSaving = true;
+        try
+        {
+            var response = await Http.PostAsJsonAsync("api/attendees", newAttendee);
+
+            if (response.IsSuccessStatusCode)
+            {
+                await LoadData(); // Refresh the attendees list
+                CloseAddAttendeeModal();
+            }
+            else
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+                errorMessage = $"Failed to save attendee: {errorContent}";
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error saving attendee: {ex.Message}");
+            errorMessage = "An error occurred while saving the attendee.";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+
+    private void ShowAttendeeDetails(AttendeeDto attendee)
+    {
+        selectedAttendee = attendee;
+        showAttendeeDetailsModal = true;
+    }
+
+    private void CloseAttendeeDetailsModal()
+    {
+        showAttendeeDetailsModal = false;
+        selectedAttendee = null;
+    }
+
+    private void ShowEditAttendeeModal()
+    {
+        if (selectedAttendee == null) return;
+
+        editAttendee = new AttendeeDto
+        {
+            AttendeesID = selectedAttendee.AttendeesID,
+            Name = selectedAttendee.Name,
+            Surname = selectedAttendee.Surname,
+            PersalNumber = selectedAttendee.PersalNumber,
+            ContactNumber = selectedAttendee.ContactNumber,
+            SchoolName = selectedAttendee.SchoolName,
+            EmailAddress = selectedAttendee.EmailAddress,
+            SessionsID = selectedAttendee.SessionsID,
+            CoursesID = selectedAttendee.CoursesID,
+            DateCreated = selectedAttendee.DateCreated
+        };
+
+        editErrorMessage = string.Empty;
+        showAttendeeDetailsModal = false; // Close details modal
+        showEditAttendeeModal = true;
+    }
+
+    private void CloseEditAttendeeModal()
+    {
+        showEditAttendeeModal = false;
+        editAttendee = new AttendeeDto();
+        editErrorMessage = string.Empty;
+    }
+
+    private async Task UpdateAttendee()
+    {
+        editErrorMessage = string.Empty;
+
+        if (!ValidateAttendee(editAttendee, ref editErrorMessage))
+        {
+            return;
+        }
+
+        isUpdating = true;
+        try
+        {
+            var response = await Http.PutAsJsonAsync($"api/attendees/{editAttendee.AttendeesID}", editAttendee);
+
+            if (response.IsSuccessStatusCode)
+            {
+                await LoadData(); // Refresh the attendees list
+                CloseEditAttendeeModal();
+            }
+            else
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+                editErrorMessage = $"Failed to update attendee: {errorContent}";
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error updating attendee: {ex.Message}");
+            editErrorMessage = "An error occurred while updating the attendee.";
+        }
+        finally
+        {
+            isUpdating = false;
+        }
+    }
+
+    private async Task DeleteAttendee()
+    {
+        if (selectedAttendee == null) return;
+
+        isDeleting = true;
+        try
+        {
+            var response = await Http.DeleteAsync($"api/attendees/{selectedAttendee.AttendeesID}");
+
+            if (response.IsSuccessStatusCode)
+            {
+                await LoadData(); // Refresh the attendees list
+                CloseAttendeeDetailsModal();
+            }
+            else
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+                Console.Error.WriteLine($"Failed to delete attendee: {errorContent}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error deleting attendee: {ex.Message}");
+        }
+        finally
+        {
+            isDeleting = false;
+        }
+    }
+
+    private bool ValidateAttendee(AttendeeDto attendee, ref string message)
+    {
+        if (string.IsNullOrWhiteSpace(attendee.Name)) { message = "Name is required."; return false; }
+        if (string.IsNullOrWhiteSpace(attendee.Surname)) { message = "Surname is required."; return false; }
+        if (string.IsNullOrWhiteSpace(attendee.PersalNumber) || attendee.PersalNumber.Length != 8 || !attendee.PersalNumber.All(char.IsDigit))
+        { message = "Persal Number must be exactly 8 digits."; return false; }
+        if (string.IsNullOrWhiteSpace(attendee.ContactNumber) || attendee.ContactNumber.Length != 10 || !attendee.ContactNumber.All(char.IsDigit))
+        { message = "Contact Number must be exactly 10 digits."; return false; }
+        if (string.IsNullOrWhiteSpace(attendee.SchoolName)) { message = "School Name is required."; return false; }
+        return true;
+    }
+}

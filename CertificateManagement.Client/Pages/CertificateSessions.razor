@@ -1,0 +1,134 @@
+﻿@page "/certificate-sessions"
+@using CertificateManagement.Dtos
+@inject HttpClient Http
+@inject IJSRuntime JSRuntime
+@inject NavigationManager NavManager
+
+<div class="certificate-sessions-container">
+    <div class="certificate-sessions-header">
+        <h1>Training Sessions</h1>
+        <div class="header-actions">
+            <button class="btn-back" @onclick="@(() => NavManager.NavigateTo("/"))">
+                ← Back to Dashboard
+            </button>
+        </div>
+    </div>
+
+    @if (isLoading)
+    {
+        <div class="loading-state">
+            <p><em>Loading sessions...</em></p>
+        </div>
+    }
+    else
+    {
+        <div class="search-container" style="margin-bottom:1rem;">
+            <input type="text" class="form-control search-box"
+                   placeholder="Search sessions (district, circuit, venue, date)..."
+                   @bind="SearchTerm" @bind:event="oninput" />
+        </div>
+
+        @if (filteredSessions == null || filteredSessions.Count == 0)
+        {
+            <div class="empty-state">
+                <p>No sessions available for certificates.</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-container">
+                <table class="certificate-sessions-table">
+                    <thead>
+                        <tr>
+                            <th>District</th>
+                            <th>Circuit</th>
+                            <th>Venue</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var session in filteredSessions)
+                        {
+                            <tr class="session-row" @onclick="(() => NavigateToManageCourses(session))">
+                                <td>@session.DistrictName</td>
+                                <td>@session.CircuitName</td>
+                                <td>@session.Venue</td>
+                                <td>@session.TrainingDate.ToString("dd MMM yyyy")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private List<SessionDto> sessions = new();
+    private List<SessionDto> filteredSessions = new();
+    private bool isLoading;
+
+    // Search term with automatic filtering on change
+    private string _searchTerm = string.Empty;
+    private string SearchTerm
+    {
+        get => _searchTerm;
+        set
+        {
+            _searchTerm = value ?? string.Empty;
+            ApplySearch();
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSessionsAsync();
+    }
+
+    private async Task LoadSessionsAsync()
+    {
+        isLoading = true;
+        try
+        {
+            sessions = await Http.GetFromJsonAsync<List<SessionDto>>("api/sessions") ?? new List<SessionDto>();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error fetching sessions: {ex.Message}");
+            sessions = new List<SessionDto>();
+        }
+        finally
+        {
+            isLoading = false;
+        }
+
+        ApplySearch();
+    }
+
+    private void ApplySearch()
+    {
+        if (sessions == null) sessions = new List<SessionDto>();
+
+        if (string.IsNullOrWhiteSpace(_searchTerm))
+        {
+            filteredSessions = sessions.ToList();
+            return;
+        }
+
+        var term = _searchTerm.Trim().ToLowerInvariant();
+
+        filteredSessions = sessions
+            .Where(s =>
+                (!string.IsNullOrWhiteSpace(s.DistrictName) && s.DistrictName.ToLowerInvariant().Contains(term)) ||
+                (!string.IsNullOrWhiteSpace(s.CircuitName) && s.CircuitName.ToLowerInvariant().Contains(term)) ||
+                (!string.IsNullOrWhiteSpace(s.Venue) && s.Venue.ToLowerInvariant().Contains(term)) ||
+                s.TrainingDate.ToString("dd MMM yyyy").ToLowerInvariant().Contains(term)
+            )
+            .ToList();
+    }
+
+    private void NavigateToManageCourses(SessionDto session)
+    {
+        NavManager.NavigateTo($"/manage-courses/{session.SessionsID}");
+    }
+}

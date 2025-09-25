@@ -1,0 +1,262 @@
+﻿@page "/certificate-attendees/{SessionId:guid}/{CourseId:guid}"
+@using CertificateManagement.Dtos
+@inject HttpClient Http
+@inject IJSRuntime JSRuntime
+@inject NavigationManager NavManager
+
+<div class="certificate-attendees-container">
+    <div class="certificate-attendees-header">
+        <h1>List of Attendees</h1>
+        <div class="header-actions">
+            <button class="btn-back" @onclick="GoBack">← Back to the Courses</button>
+            <button class="btn-bulk-download" @onclick="BulkDownloadCertificates" disabled="@(attendees == null || attendees.Count == 0)">
+                Bulk Download
+            </button>
+        </div>
+    </div>
+
+    @if (errorMessage != null)
+    {
+        <div class="error-state">
+            <p style="color: red;">Error: @errorMessage</p>
+            <button @onclick="RetryLoad">Retry</button>
+        </div>
+    }
+    else if (isLoading)
+    {
+        <div class="loading-state">
+            <p><em>Loading attendees...</em></p>
+        </div>
+    }
+    else
+    {
+        @if (session != null && course != null)
+        {
+            <div class="session-summary">
+                <div class="session-info">
+                    <div class="session-title">@course.CourseName</div>
+                    <div class="session-subtitle">@session.Venue • @session.TrainingDate.ToString("dd MMM yyyy")</div>
+                </div>
+            </div>
+        }
+
+        @if (attendees != null && attendees.Count == 0)
+        {
+            <div class="empty-state">
+                <p>No attendees found for this course.</p>
+            </div>
+        }
+        else if (attendees != null)
+        {
+            <div class="table-container">
+                <!-- Search Field Above Table -->
+                <div class="attendees-search">
+                    <input type="text" placeholder="Search attendees..." @bind="searchTerm" class="search-input" />
+                </div>
+
+                <table class="certificate-attendees-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Surname</th>
+                            <th>Persal Number</th>
+                            <th>School Name</th>
+                            <th>Contact Number</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var attendee in FilteredAttendees)
+                        {
+                            <tr class="attendee-row" @onclick="(() => ShowCertificatePreview(attendee))">
+                                <td>@attendee.Name</td>
+                                <td>@attendee.Surname</td>
+                                <td>@attendee.PersalNumber</td>
+                                <td>@attendee.SchoolName</td>
+                                <td>@(attendee.ContactNumber ?? "N/A")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+</div>
+
+@* Certificate Preview Modal *@
+@if (showCertificatePreview && selectedAttendee != null && session != null && course != null)
+{
+    <div class="modal-backdrop" @onclick="CloseCertificatePreview">
+        <div class="modal-content certificate-preview-modal" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <h3>Certificate Preview</h3>
+                <button class="close-btn-x" @onclick="CloseCertificatePreview">×</button>
+            </div>
+
+            <div class="certificate-preview">
+                <div class="certificate-container" id="certificate-@selectedAttendee.AttendeesID">
+                    <!-- Certificate Content -->
+                    <div class="certificate-header">
+                        <div class="company-logo">
+                            <img src="images/nkgubela logo.png.jpg" alt="Nkqubela Technologies" class="logo-img" />
+                        </div>
+                    </div>
+
+                    <div class="certificate-body">
+                        <h1 class="certificate-title">Certificate of Completion</h1>
+                        <p class="certificate-intro">This is to certify that</p>
+                        <h2 class="attendee-name-cert">@selectedAttendee.Name.ToUpper() @selectedAttendee.Surname.ToUpper()</h2>
+                        <p class="attendee-id">(ID:@selectedAttendee.PersalNumber)</p>
+                        <p class="course-completion">Has successfully completed @course.CourseName short course.</p>
+
+                        <div class="certificate-footer">
+                            <div class="bottom-section">
+                                <div class="star-section">
+                                    <img src="images/Nkgubela Star.png" alt="Certificate Star" class="star-img" />
+                                </div>
+                                <div class="date-section">
+                                    <div class="date-value">@session.TrainingDate.ToString("dd MMM yyyy")</div>
+                                    <div class="date-line"></div>
+                                    <div class="date-label">Date</div>
+                                </div>
+                                <div class="signature-section">
+                                    <div class="signature-image">
+                                        <img src="images/mawethu signature.gif" alt="Signature" class="signature-img" />
+                                    </div>
+                                    <div class="signature-line"></div>
+                                    <div class="signature-details">
+                                        <div class="signature-name">Mawethu Sidzamba</div>
+                                        <div class="signature-title">Chief Executive Officer</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="company-details">
+                                <p>Company Registration: 2002/050668/23 | <a href="http://www.nkqubela.co.za">www.nkqubela.co.za</a></p>
+                                <p><strong>SACE PROVIDER NUMBER: PR000001016</strong></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn-close" @onclick="CloseCertificatePreview">Close</button>
+                <button class="btn-download-single" @onclick="DownloadSingleCertificate" disabled="@isDownloading">
+                    @if (isDownloading)
+                    {
+                        <span>Downloading...</span>
+                    }
+                    else
+                    {
+                        <span>Download Certificate</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid SessionId { get; set; }
+    [Parameter] public Guid CourseId { get; set; }
+
+    private SessionDto? session;
+    private CourseDto? course;
+    private List<AttendeeDto>? attendees;
+    private bool showCertificatePreview = false;
+    private AttendeeDto? selectedAttendee;
+    private bool isLoading = true;
+    private bool isDownloading = false;
+    private string? errorMessage;
+
+    private string searchTerm = string.Empty;
+
+    private IEnumerable<AttendeeDto> FilteredAttendees => string.IsNullOrWhiteSpace(searchTerm)
+        ? attendees ?? new List<AttendeeDto>()
+        : attendees.Where(a =>
+            a.Name.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+            a.Surname.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+            a.PersalNumber.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+            a.SchoolName.Contains(searchTerm, StringComparison.OrdinalIgnoreCase) ||
+            (a.ContactNumber ?? "").Contains(searchTerm, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        try
+        {
+            isLoading = true;
+            errorMessage = null;
+            StateHasChanged();
+
+            // Load session
+            var sessionResponse = await Http.GetAsync($"api/sessions/{SessionId}");
+            if (!sessionResponse.IsSuccessStatusCode)
+                throw new Exception($"Failed to load session: {sessionResponse.ReasonPhrase}");
+            session = await sessionResponse.Content.ReadFromJsonAsync<SessionDto>();
+
+            // Load course
+            var courseResponse = await Http.GetAsync($"api/courses/{CourseId}");
+            if (!courseResponse.IsSuccessStatusCode)
+                throw new Exception($"Failed to load course: {courseResponse.ReasonPhrase}");
+            course = await courseResponse.Content.ReadFromJsonAsync<CourseDto>();
+
+            // Load attendees
+            var attendeesResponse = await Http.GetAsync($"api/sessions/{SessionId}/courses/{CourseId}/attendees");
+            if (!attendeesResponse.IsSuccessStatusCode)
+                throw new Exception($"Failed to load attendees: {attendeesResponse.ReasonPhrase}");
+            attendees = await attendeesResponse.Content.ReadFromJsonAsync<List<AttendeeDto>>() ?? new List<AttendeeDto>();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+            session = null;
+            course = null;
+            attendees = new List<AttendeeDto>();
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task RetryLoad() => await LoadData();
+
+    private void GoBack() => NavManager.NavigateTo($"/manage-courses/{SessionId}");
+
+    private void ShowCertificatePreview(AttendeeDto attendee)
+    {
+        selectedAttendee = attendee;
+        showCertificatePreview = true;
+    }
+
+    private void CloseCertificatePreview()
+    {
+        showCertificatePreview = false;
+        selectedAttendee = null;
+    }
+
+    private async Task DownloadSingleCertificate()
+    {
+        if (selectedAttendee == null) return;
+        isDownloading = true;
+        try
+        {
+            NavManager.NavigateTo($"api/certificate/download/{SessionId}/{CourseId}/{selectedAttendee.AttendeesID}", forceLoad: true);
+        }
+        finally
+        {
+            isDownloading = false;
+        }
+    }
+
+    private async Task BulkDownloadCertificates()
+    {
+        if (attendees == null || attendees.Count == 0) return;
+        NavManager.NavigateTo($"api/certificate/bulk-download/{SessionId}/{CourseId}", forceLoad: true);
+    }
+}

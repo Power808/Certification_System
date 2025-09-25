@@ -1,0 +1,45 @@
+﻿@page "/"
+@inject NavigationManager NavManager
+
+<div class="page">
+    <header class="site-header">
+        <h1>Training Management</h1>
+    </header>
+
+    <main class="dashboard" role="main" aria-labelledby="page-title">
+        <h2 id="page-title" class="sr-only">Main actions</h2>
+        <div class="tiles-wrap">
+            <button class="tile" @onclick="@(() => NavigateTo("/sessions"))">
+                <div class="tile-content">
+                    <div class="tile-title">Session</div>
+                    <div class="tile-sub">View Sessions.</div>
+                </div>
+            </button>
+
+            <button class="tile" @onclick="@(() => NavigateTo("/certificate-sessions"))">
+                <div class="tile-content">
+                    <div class="tile-title">Certificate</div>
+                    <div class="tile-sub">View and manage your training certificates.</div>
+                </div>
+            </button>
+
+            <button class="tile" @onclick="@(() => NavigateTo("/reports"))">
+                <div class="tile-content">
+                    <div class="tile-title">Report</div>
+                    <div class="tile-sub">Access detailed analytics and progress reports.</div>
+                </div>
+            </button>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <small>© @DateTime.Now.Year Nkgubela Technologies</small>
+    </footer>
+</div>
+
+@code {
+    private void NavigateTo(string route)
+    {
+        NavManager.NavigateTo(route);
+    }
+}

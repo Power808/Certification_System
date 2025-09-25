@@ -1,0 +1,626 @@
+﻿/* Certificate Attendees Page Container */
+.certificate-attendees-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 2rem;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+}
+
+/* Header */
+.certificate-attendees-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+}
+
+    .certificate-attendees-header h1 {
+        font-size: 2rem;
+        font-weight: 600;
+        color: #111827;
+        margin: 0;
+    }
+
+.header-actions {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+}
+
+/* Back Button */
+.btn-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    background: #f8f9fa;
+    color: #6c757d;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+    .btn-back:hover {
+        background: #e9ecef;
+        color: #495057;
+        border-color: #adb5bd;
+    }
+
+/* Bulk Download Button */
+.btn-bulk-download {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.75rem 1.5rem;
+    background: #10b981;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 1px 3px rgba(16, 185, 129, 0.2);
+}
+
+    .btn-bulk-download:hover {
+        background: #059669;
+        transform: translateY(-1px);
+        box-shadow: 0 2px 6px rgba(16, 185, 129, 0.3);
+    }
+
+/* Session Summary */
+.session-summary {
+    background: #f9fafb;
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 2rem;
+    border: 1px solid #e5e7eb;
+}
+
+.session-info {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.session-title {
+    font-weight: 700;
+    color: #111827;
+    font-size: 1.25rem;
+}
+
+.session-subtitle {
+    font-size: 0.875rem;
+    color: #6b7280;
+}
+
+/* Table Container */
+.table-container {
+    background: white;
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+    border: 1px solid #e5e7eb;
+}
+
+/* Certificate Attendees Table */
+.certificate-attendees-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: white;
+}
+
+    .certificate-attendees-table thead {
+        background: #f9fafb;
+        border-bottom: 1px solid #e5e7eb;
+    }
+
+    .certificate-attendees-table th {
+        padding: 1rem 1.5rem;
+        text-align: left;
+        font-weight: 600;
+        font-size: 0.75rem;
+        color: #6b7280;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        border: none;
+    }
+
+    .certificate-attendees-table td {
+        padding: 1rem 1.5rem;
+        color: #374151;
+        font-size: 0.875rem;
+        border: none;
+        border-bottom: 1px solid #f3f4f6;
+    }
+
+    .certificate-attendees-table tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+/* Attendee Row */
+.attendee-row {
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+    .attendee-row:hover {
+        background-color: #f9fafb;
+    }
+
+/* Modal Backdrop */
+.modal-backdrop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.75);
+    backdrop-filter: blur(4px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+    padding: 1rem;
+    box-sizing: border-box;
+}
+
+/* Modal Content */
+.modal-content {
+    background: white;
+    border-radius: 16px;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.4);
+    max-width: 95vw;
+    max-height: 95vh;
+    overflow-y: auto;
+    animation: modalSlideIn 0.3s ease-out;
+}
+
+/* Modal Header */
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1.5rem 2rem;
+    border-bottom: 1px solid #e5e7eb;
+    background: white;
+    border-radius: 16px 16px 0 0;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+
+    .modal-header h3 {
+        font-size: 1.25rem;
+        font-weight: 600;
+        color: #111827;
+        margin: 0;
+    }
+
+/* Close Button */
+.close-btn-x {
+    background: none;
+    border: none;
+    font-size: 1.5rem;
+    color: #9ca3af;
+    cursor: pointer;
+    padding: 0.25rem;
+    border-radius: 4px;
+    transition: color 0.2s ease;
+}
+
+    .close-btn-x:hover {
+        color: #4b5563;
+    }
+
+/* Certificate Preview Modal */
+.certificate-preview-modal {
+    width: 100%;
+    max-width: 1000px;
+    max-height: 95vh;
+}
+
+/* Certificate Preview Container */
+.certificate-preview {
+    padding: 2rem;
+    background: white;
+}
+
+.certificate-container {
+    background: white;
+    padding: 3rem;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    max-width: 800px;
+    margin: 0 auto;
+    font-family: Arial, sans-serif;
+}
+
+/* Certificate Header */
+.certificate-header {
+    text-align: center;
+    margin-bottom: 2rem;
+}
+
+.company-logo {
+    margin-bottom: 1.5rem;
+}
+
+.logo-img {
+    max-width: 280px;
+    height: auto;
+}
+
+/* Certificate Body */
+.certificate-body {
+    text-align: center;
+}
+
+.certificate-title {
+    font-size: 2.5rem;
+    font-weight: bold;
+    color: #242121;
+    margin: 2rem 0;
+    letter-spacing: -0.02em;
+}
+
+.certificate-intro {
+    font-size: 1rem;
+    color: #242121;
+    margin-bottom: 2rem;
+}
+
+.attendee-name-cert {
+    font-size: 2rem;
+    font-weight: bold;
+    font-family: Tahoma, sans-serif;
+    margin: 2rem 0 0.5rem 0;
+    color: #111827;
+}
+
+.attendee-id {
+    font-size: 1rem;
+    font-weight: bold;
+    font-family: Tahoma, sans-serif;
+    margin-bottom: 2rem;
+    color: #111827;
+}
+
+.course-completion {
+    font-size: 1.125rem;
+    line-height: 1.5;
+    color: #242121;
+    margin: 2rem auto;
+    max-width: 600px;
+}
+
+/* Certificate Footer */
+.certificate-footer {
+    margin-top: 4rem;
+    position: relative;
+}
+
+/* Bottom Section with Star, Date, and Signature */
+.bottom-section {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-top: 3rem;
+    padding: 0 2rem;
+    min-height: 140px;
+}
+
+/* Star Section - Bottom Left */
+.star-section {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: flex-end;
+    margin-right: 2rem;
+}
+
+.star-img {
+    width: 121px;
+    height: 130px;
+    object-fit: contain;
+}
+
+/* Date Section - Bottom Center */
+.date-section {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin: 0 2rem;
+}
+
+.date-value {
+    font-size: 13px;
+    font-weight: bold;
+    font-family: Tahoma, sans-serif;
+    color: #242121;
+    margin-bottom: 10px;
+    letter-spacing: -0.4px;
+}
+
+.date-line {
+    width: 205px;
+    height: 1px;
+    background-color: #000;
+    margin-bottom: 10px;
+}
+
+.date-label {
+    font-size: 12px;
+    color: #242121;
+    letter-spacing: -0.2px;
+}
+
+/* Signature Section - Bottom Right */
+.signature-section {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-left: 2rem;
+}
+
+.signature-image {
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 31px;
+}
+
+.signature-img {
+    width: 174px;
+    height: 31px;
+    object-fit: contain;
+}
+
+.signature-line {
+    width: 205px;
+    height: 1px;
+    background-color: #000;
+    margin-bottom: 10px;
+}
+
+.signature-details {
+    text-align: center;
+}
+
+.signature-name {
+    font-size: 12px;
+    color: #242121;
+    margin-bottom: 2px;
+}
+
+.signature-title {
+    font-size: 12px;
+    color: #242121;
+    letter-spacing: -0.1px;
+}
+
+/* Company Details */
+.company-details {
+    text-align: center;
+    margin-top: 2rem;
+}
+
+    .company-details p {
+        font-size: 10px;
+        color: #242121;
+        margin: 2px 0;
+    }
+
+        .company-details p:first-child {
+            letter-spacing: 0.75px;
+        }
+
+        .company-details p:last-child {
+            font-size: 6px;
+            font-weight: bold;
+        }
+
+    .company-details a {
+        color: blue;
+        text-decoration: underline;
+        font-weight: bold;
+        letter-spacing: -0.1px;
+    }
+
+/* Modal Actions */
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    padding: 1.5rem 2rem;
+    border-top: 1px solid #e5e7eb;
+    background: #f9fafb;
+    border-radius: 0 0 16px 16px;
+}
+
+.btn-close {
+    padding: 0.5rem 1rem;
+    border: 1px solid #d1d5db;
+    background: white;
+    color: #374151;
+    border-radius: 6px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+    .btn-close:hover {
+        background: #f9fafb;
+        border-color: #9ca3af;
+    }
+
+.btn-download-single {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 1.5rem;
+    background: #10b981;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+    .btn-download-single:hover {
+        background: #059669;
+    }
+
+/* Empty, Loading, and Error States */
+.empty-state, .loading-state, .error-state {
+    text-align: center;
+    padding: 4rem 2rem;
+    color: #6b7280;
+}
+
+    .empty-state p, .loading-state p, .error-state p {
+        font-size: 1rem;
+        margin: 0;
+    }
+
+.error-state {
+    color: #dc2626;
+}
+
+    .error-state button {
+        margin-top: 1rem;
+        padding: 0.5rem 1rem;
+        background: #dc2626;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+    }
+
+        .error-state button:hover {
+            background: #b91c1c;
+        }
+
+/* Animation */
+@keyframes modalSlideIn {
+    from {
+        opacity: 0;
+        transform: translateY(-20px) scale(0.95);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+    .certificate-attendees-container {
+        padding: 1rem;
+    }
+
+    .certificate-attendees-header {
+        flex-direction: column;
+        gap: 1rem;
+        align-items: stretch;
+    }
+
+    .header-actions {
+        flex-direction: row;
+        justify-content: space-between;
+        order: -1;
+    }
+
+    .certificate-attendees-header h1 {
+        font-size: 1.5rem;
+        text-align: center;
+    }
+
+    .table-container {
+        overflow-x: auto;
+    }
+
+    .certificate-attendees-table {
+        min-width: 600px;
+    }
+
+        .certificate-attendees-table th,
+        .certificate-attendees-table td {
+            padding: 0.75rem 1rem;
+            font-size: 0.8rem;
+        }
+
+    .certificate-preview {
+        padding: 1rem;
+    }
+
+    .certificate-container {
+        padding: 1.5rem;
+    }
+
+    .certificate-title {
+        font-size: 1.8rem;
+    }
+
+    .attendee-name-cert {
+        font-size: 1.5rem;
+    }
+
+    /* Mobile responsive for bottom section */
+    .bottom-section {
+        flex-direction: column;
+        align-items: center;
+        gap: 2rem;
+        padding: 0 1rem;
+        min-height: auto;
+    }
+
+    .star-section {
+        margin: 0;
+        order: 1;
+    }
+
+    .date-section {
+        margin: 0;
+        order: 2;
+    }
+
+    .signature-section {
+        margin: 0;
+        order: 3;
+    }
+
+    .modal-actions {
+        flex-direction: column;
+        gap: 0.5rem;
+    }
+
+        .modal-actions button {
+            width: 100%;
+            justify-content: center;
+        }
+}
+
+.search-container {
+    margin-bottom: 1rem;
+    text-align: right;
+}
+
+.search-box {
+    width: 250px;
+    max-width: 100%;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid #ccc;
+}

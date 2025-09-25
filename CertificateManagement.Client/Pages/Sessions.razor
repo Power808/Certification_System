@@ -1,0 +1,666 @@
+﻿@page "/sessions"
+@using CertificateManagement.Client.Dtos
+@using CertificateManagement.Dtos
+@inject HttpClient Http
+@inject IJSRuntime JSRuntime
+@inject NavigationManager NavManager
+
+<div class="session-container">
+    <div class="session-header">
+        <h1>Training Sessions</h1>
+        <div class="header-actions">
+            <button class="btn-back" @onclick="@(() => NavManager.NavigateTo("/"))">
+                ← Back to the Dashboard
+            </button>
+            <button class="btn-create" @onclick="OpenCreateModal">
+                Create Session
+            </button>
+        </div>
+    </div>
+
+    @if (sessions == null || isLoadingSessions)
+    {
+        <div class="loading-state">
+            <p><em>Loading...</em></p>
+        </div>
+    }
+    else
+    {
+        <div class="search-container" style="margin-bottom:1rem;">
+            <input type="text" class="form-control search-box"
+                   placeholder="Search sessions (district, circuit, venue, date)..."
+                   @bind="SearchTerm" @bind:event="oninput" />
+        </div>
+
+        @if (filteredSessions == null || filteredSessions.Count == 0)
+        {
+            <div class="empty-state">
+                <p>No sessions available.</p>
+            </div>
+        }
+        else
+        {
+            <div class="table-container">
+                <table class="sessions-table">
+                    <thead>
+                        <tr>
+                            <th>District</th>
+                            <th>Circuit</th>
+                            <th>Venue Name</th>
+                            <th>Training Date</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var s in filteredSessions)
+                        {
+                            <tr class="clickable-row" @onclick="(() => ShowSessionPreview(s))">
+                                <td>@s.DistrictName</td>
+                                <td>@s.CircuitName</td>
+                                <td>@s.Venue</td>
+                                <td>@s.TrainingDate.ToString("dd MMM yyyy")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    }
+</div>
+
+@* Create Session Modal *@
+@if (showCreateModal)
+{
+    <div class="modal-backdrop" @onclick="CloseCreateModal">
+        <div class="modal-content create-modal" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <h3>Create New Session</h3>
+                <button class="close-btn-x" @onclick="CloseCreateModal">×</button>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="district">District *</label>
+                    <select id="district" class="form-control"
+                            @onchange="CreateDistrictChanged">
+                        <option value="">Select District</option>
+                        @foreach (var district in districts)
+                        {
+                            <option value="@district.DistrictsID" selected="@(district.DistrictsID == newSession.DistrictsID)">
+                                @district.DistrictName
+                            </option>
+                        }
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="circuit">Circuit *</label>
+                    <select id="circuit" class="form-control"
+                            @bind="newSession.CircuitsID"
+                            disabled="@(circuits == null || circuits.Count == 0)">
+                        <option value="">Select Circuit</option>
+                        @if (circuits != null)
+                        {
+                            @foreach (var circuit in circuits)
+                            {
+                                <option value="@circuit.CircuitsID" selected="@(circuit.CircuitsID == newSession.CircuitsID)">
+                                    @circuit.CircuitName
+                                </option>
+                            }
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="venue">Venue Name *</label>
+                    <input type="text" id="venue" class="form-control" placeholder="Enter venue name" @bind="newSession.Venue" />
+                </div>
+                <div class="form-group">
+                    <label for="training-date">Training Date *</label>
+                    <input type="date" id="training-date" class="form-control" @bind="newSession.TrainingDate" />
+                </div>
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn-cancel" @onclick="CloseCreateModal">Cancel</button>
+                <button class="btn-save" @onclick="CreateSessionAsync" disabled="@isCreating">
+                    @if (isCreating)
+                    {
+                        <span>Creating...</span>
+                    }
+                    else
+                    {
+                        <span>Create Session</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@* Preview Modal *@
+@if (showPreviewModal && selectedSession != null)
+{
+    <div class="modal-backdrop" @onclick="ClosePreviewModal">
+        <div class="modal-content preview-modal" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <h3>Session Details</h3>
+                <button class="close-btn-x" @onclick="ClosePreviewModal">×</button>
+            </div>
+
+            <div class="session-details">
+                <div class="detail-row">
+                    <div class="detail-group">
+                        <label>District</label>
+                        <span>@selectedSession.DistrictName</span>
+                    </div>
+                    <div class="detail-group">
+                        <label>Circuit</label>
+                        <span>@selectedSession.CircuitName</span>
+                    </div>
+                </div>
+
+                <div class="detail-row">
+                    <div class="detail-group">
+                        <label>Venue Name</label>
+                        <span>@selectedSession.Venue</span>
+                    </div>
+                </div>
+
+                <div class="detail-row">
+                    <div class="detail-group">
+                        <label>Training Date</label>
+                        <span>@selectedSession.TrainingDate.ToString("dddd, dd MMMM yyyy")</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn-add-course" @onclick="NavigateToAddCourses">Add Course</button>
+                <button class="btn-edit" @onclick="OpenEditModal">Edit</button>
+                <button class="btn-delete" @onclick="ShowDeleteConfirmation">Delete</button>
+            </div>
+        </div>
+    </div>
+}
+
+@* Edit Session Modal *@
+@if (showEditModal && editSession != null)
+{
+    <div class="modal-backdrop" @onclick="CloseEditModal">
+        <div class="modal-content edit-modal" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <h3>Edit Session</h3>
+                <button class="close-btn-x" @onclick="CloseEditModal">×</button>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="edit-district">District *</label>
+                    <select id="edit-district" class="form-control" @onchange="EditDistrictChanged">
+                        <option value="">Select District</option>
+                        @foreach (var district in districts)
+                        {
+                            <option value="@district.DistrictsID" selected="@(district.DistrictsID == editSession.DistrictsID)">
+                                @district.DistrictName
+                            </option>
+                        }
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="edit-circuit">Circuit *</label>
+                    <select id="edit-circuit" class="form-control" @bind="editSession.CircuitsID">
+                        <option value="">Select Circuit</option>
+                        @if (editCircuits != null)
+                        {
+                            @foreach (var circuit in editCircuits)
+                            {
+                                <option value="@circuit.CircuitsID" selected="@(circuit.CircuitsID == editSession.CircuitsID)">
+                                    @circuit.CircuitName
+                                </option>
+                            }
+                        }
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="edit-venue">Venue Name *</label>
+                    <input type="text" id="edit-venue" class="form-control" @bind="editSession.Venue" />
+                </div>
+                <div class="form-group">
+                    <label for="edit-training-date">Training Date *</label>
+                    <input type="date" id="edit-training-date" class="form-control" @bind="editSession.TrainingDate" />
+                </div>
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn-cancel" @onclick="CloseEditModal">Cancel</button>
+                <button class="btn-save" @onclick="UpdateSessionAsync" disabled="@isUpdating">
+                    @if (isUpdating)
+                    {
+                        <span>Updating...</span>
+                    }
+                    else
+                    {
+                        <span>Update Session</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@* Delete Confirmation Modal *@
+@if (showDeleteModal && selectedSession != null)
+{
+    <div class="modal-backdrop" @onclick="CloseDeleteModal">
+        <div class="modal-content delete-modal" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <h3>Delete Session</h3>
+                <button class="close-btn-x" @onclick="CloseDeleteModal">×</button>
+            </div>
+
+            <div class="delete-content">
+                <p>Are you sure you want to delete this session?</p>
+                <div class="session-info">
+                    <strong>@selectedSession.Venue</strong><br />
+                    <span>@selectedSession.DistrictName - @selectedSession.CircuitName</span><br />
+                    <span>@selectedSession.TrainingDate.ToString("dd MMMM yyyy")</span>
+                </div>
+                <p class="warning-text">This action cannot be undone.</p>
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn-cancel" @onclick="CloseDeleteModal">Cancel</button>
+                <button class="btn-delete" @onclick="DeleteSessionAsync" disabled="@isDeleting">
+                    @if (isDeleting)
+                    {
+                        <span>Deleting...</span>
+                    }
+                    else
+                    {
+                        <span>Delete Session</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    // Data lists
+    private List<SessionDto> sessions = new();
+    private List<SessionDto> filteredSessions = new();
+    private List<DistrictDto> districts = new();
+    private List<CircuitDto> circuits = new();
+    private List<CircuitDto> editCircuits = new();
+
+    // UI / modal state
+    private bool showCreateModal;
+    private bool showPreviewModal;
+    private bool showEditModal;
+    private bool showDeleteModal;
+    private bool isCreating;
+    private bool isUpdating;
+    private bool isDeleting;
+    private bool isLoadingSessions;
+
+    // Selected and edit models
+    private SessionDto? selectedSession;
+    private SessionDto newSession = new() { TrainingDate = DateTime.Today };
+    private SessionDto editSession = new();
+
+    // Search backing field + property that performs filtering on set
+    private string _searchTerm = string.Empty;
+    private string SearchTerm
+    {
+        get => _searchTerm;
+        set
+        {
+            _searchTerm = value ?? string.Empty;
+            ApplySearch();
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAllInitialDataAsync();
+    }
+
+    // Single initialization call
+    private async Task LoadAllInitialDataAsync()
+    {
+        isLoadingSessions = true;
+        try
+        {
+            await LoadDistrictsAsync();
+            await LoadSessionsAsync();
+        }
+        finally
+        {
+            isLoadingSessions = false;
+        }
+    }
+
+    // Load sessions and apply search
+    private async Task LoadSessionsAsync()
+    {
+        try
+        {
+            sessions = await Http.GetFromJsonAsync<List<SessionDto>>("api/sessions") ?? new List<SessionDto>();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error fetching sessions: {ex.Message}");
+            sessions = new List<SessionDto>();
+        }
+        ApplySearch();
+    }
+
+    private async Task LoadDistrictsAsync()
+    {
+        try
+        {
+            districts = await Http.GetFromJsonAsync<List<DistrictDto>>("api/districts") ?? new List<DistrictDto>();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error fetching districts: {ex.Message}");
+            districts = new List<DistrictDto>();
+        }
+    }
+
+    private async Task LoadCircuitsByDistrictAsync(Guid districtId)
+    {
+        try
+        {
+            if (districtId == Guid.Empty)
+            {
+                circuits = new List<CircuitDto>();
+                return;
+            }
+
+            circuits = await Http.GetFromJsonAsync<List<CircuitDto>>($"api/circuits/{districtId}") ?? new List<CircuitDto>();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error fetching circuits: {ex.Message}");
+            circuits = new List<CircuitDto>();
+        }
+    }
+
+    private async Task LoadEditCircuitsByDistrictAsync(Guid districtId)
+    {
+        try
+        {
+            if (districtId == Guid.Empty)
+            {
+                editCircuits = new List<CircuitDto>();
+                return;
+            }
+
+            editCircuits = await Http.GetFromJsonAsync<List<CircuitDto>>($"api/circuits/{districtId}") ?? new List<CircuitDto>();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error fetching edit circuits: {ex.Message}");
+            editCircuits = new List<CircuitDto>();
+        }
+    }
+
+    // Create modal helpers
+    private void OpenCreateModal()
+    {
+        newSession = new SessionDto { TrainingDate = DateTime.Today };
+        circuits = new List<CircuitDto>();
+        showCreateModal = true;
+    }
+
+    private void CloseCreateModal()
+    {
+        showCreateModal = false;
+        newSession = new SessionDto { TrainingDate = DateTime.Today };
+        circuits.Clear();
+    }
+
+    private async Task CreateDistrictChanged(ChangeEventArgs e)
+    {
+        var id = ParseGuidValue(e.Value);
+        newSession.DistrictsID = id;
+        newSession.CircuitsID = Guid.Empty;
+        await LoadCircuitsByDistrictAsync(id);
+        StateHasChanged();
+    }
+
+    private async Task CreateSessionAsync()
+    {
+        if (!IsValidSession(newSession))
+        {
+            await JSRuntime.InvokeVoidAsync("alert", "Please fill all required fields.");
+            return;
+        }
+
+        isCreating = true;
+        try
+        {
+            var response = await Http.PostAsJsonAsync("api/sessions", newSession);
+            if (response.IsSuccessStatusCode)
+            {
+                var created = await response.Content.ReadFromJsonAsync<SessionDto>();
+                if (created != null)
+                {
+                    sessions.Add(created);
+                    ApplySearch();
+                }
+                CloseCreateModal();
+            }
+            else
+            {
+                var txt = await response.Content.ReadAsStringAsync();
+                Console.Error.WriteLine($"Failed to create session: {response.StatusCode} {txt}");
+                await JSRuntime.InvokeVoidAsync("alert", $"Failed to create session: {response.StatusCode}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error creating session: {ex.Message}");
+        }
+        finally
+        {
+            isCreating = false;
+            StateHasChanged();
+        }
+    }
+
+    // Preview
+    private void ShowSessionPreview(SessionDto s)
+    {
+        selectedSession = s;
+        showPreviewModal = true;
+    }
+
+    private void ClosePreviewModal()
+    {
+        showPreviewModal = false;
+        selectedSession = null;
+    }
+
+    // Edit
+    private async Task OpenEditModal()
+    {
+        if (selectedSession == null) return;
+
+        editSession = new SessionDto
+        {
+            SessionsID = selectedSession.SessionsID,
+            Venue = selectedSession.Venue,
+            TrainingDate = selectedSession.TrainingDate,
+            DistrictsID = selectedSession.DistrictsID,
+            CircuitsID = selectedSession.CircuitsID,
+            Courses = selectedSession.Courses
+        };
+
+        // Load circuits for selected district (to populate edit dropdown)
+        if (editSession.DistrictsID != Guid.Empty)
+        {
+            await LoadEditCircuitsByDistrictAsync(editSession.DistrictsID);
+        }
+        showPreviewModal = false;
+        showEditModal = true;
+    }
+
+    private void CloseEditModal()
+    {
+        showEditModal = false;
+        editSession = new SessionDto();
+        editCircuits.Clear();
+        selectedSession = null;
+    }
+
+    private async Task EditDistrictChanged(ChangeEventArgs e)
+    {
+        var id = ParseGuidValue(e.Value);
+        editSession.DistrictsID = id;
+        editSession.CircuitsID = Guid.Empty;
+        await LoadEditCircuitsByDistrictAsync(id);
+        StateHasChanged();
+    }
+
+    private async Task UpdateSessionAsync()
+    {
+        if (!IsValidSession(editSession)) return;
+
+        isUpdating = true;
+        try
+        {
+            var response = await Http.PutAsJsonAsync($"api/sessions/{editSession.SessionsID}", editSession);
+            if (response.IsSuccessStatusCode)
+            {
+                var updated = await response.Content.ReadFromJsonAsync<SessionDto>();
+                if (updated != null)
+                {
+                    // update collections
+                    var idx = sessions.FindIndex(s => s.SessionsID == updated.SessionsID);
+                    if (idx >= 0) sessions[idx] = updated;
+
+                    ApplySearch();
+                }
+                CloseEditModal();
+            }
+            else
+            {
+                var txt = await response.Content.ReadAsStringAsync();
+                Console.Error.WriteLine($"Failed to update session: {response.StatusCode} {txt}");
+                await JSRuntime.InvokeVoidAsync("alert", $"Failed to update session: {response.StatusCode}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error updating session: {ex.Message}");
+        }
+        finally
+        {
+            isUpdating = false;
+            StateHasChanged();
+        }
+    }
+
+    // Delete
+    private void ShowDeleteConfirmation()
+    {
+        showPreviewModal = false;
+        showDeleteModal = true;
+    }
+
+    private void CloseDeleteModal()
+    {
+        showDeleteModal = false;
+        selectedSession = null;
+    }
+
+    private async Task DeleteSessionAsync()
+    {
+        if (selectedSession == null) return;
+
+        isDeleting = true;
+        try
+        {
+            var response = await Http.DeleteAsync($"api/sessions/{selectedSession.SessionsID}");
+            if (response.IsSuccessStatusCode)
+            {
+                sessions.RemoveAll(s => s.SessionsID == selectedSession.SessionsID);
+                ApplySearch();
+                CloseDeleteModal();
+                selectedSession = null;
+            }
+            else
+            {
+                var txt = await response.Content.ReadAsStringAsync();
+                Console.Error.WriteLine($"Failed to delete session: {response.StatusCode} {txt}");
+                await JSRuntime.InvokeVoidAsync("alert", $"Failed to delete session: {response.StatusCode}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error deleting session: {ex.Message}");
+        }
+        finally
+        {
+            isDeleting = false;
+            StateHasChanged();
+        }
+    }
+
+    // Navigation helper
+    private void NavigateToAddCourses()
+    {
+        if (selectedSession != null)
+        {
+            NavManager.NavigateTo($"/addcourses/{selectedSession.SessionsID}");
+        }
+    }
+
+    private bool IsValidSession(SessionDto session)
+    {
+        return !string.IsNullOrWhiteSpace(session.Venue)
+               && session.DistrictsID != Guid.Empty
+               && session.CircuitsID != Guid.Empty
+               && session.TrainingDate > DateTime.MinValue;
+    }
+
+    // Search & filtering
+    private void ApplySearch()
+    {
+        if (sessions == null) sessions = new List<SessionDto>();
+
+        if (string.IsNullOrWhiteSpace(_searchTerm))
+        {
+            filteredSessions = sessions.ToList();
+            return;
+        }
+
+        var term = _searchTerm.Trim().ToLowerInvariant();
+
+        filteredSessions = sessions
+            .Where(s =>
+                (!string.IsNullOrWhiteSpace(s.DistrictName) && s.DistrictName.ToLowerInvariant().Contains(term)) ||
+                (!string.IsNullOrWhiteSpace(s.CircuitName) && s.CircuitName.ToLowerInvariant().Contains(term)) ||
+                (!string.IsNullOrWhiteSpace(s.Venue) && s.Venue.ToLowerInvariant().Contains(term)) ||
+                s.TrainingDate.ToString("dd MMM yyyy").ToLowerInvariant().Contains(term)
+            )
+            .ToList();
+    }
+
+    // Utility to parse Guid safely from ChangeEventArgs / value object
+    private Guid ParseGuidValue(object? value)
+    {
+        if (value == null) return Guid.Empty;
+        var s = value.ToString();
+        if (Guid.TryParse(s, out var g)) return g;
+        return Guid.Empty;
+    }
+}

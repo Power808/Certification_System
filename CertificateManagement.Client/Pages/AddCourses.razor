@@ -1,0 +1,316 @@
+﻿@page "/addcourses/{SessionsID:guid}"
+@using CertificateManagement.Dtos
+@inject HttpClient Http
+@inject NavigationManager NavManager
+
+<div class="attendees-container">
+    <div class="attendees-header">
+        <h1>Manage Courses</h1>
+        <div class="header-actions">
+            <button class="btn-back" @onclick="@(() => NavManager.NavigateTo("/sessions"))">
+                ← Back to Sessions
+            </button>
+            <button class="btn-save" @onclick="ShowAddCourseModal">
+                Add Course
+            </button>
+        </div>
+    </div>
+
+    @if (session == null)
+    {
+        <p><em>Loading session...</em></p>
+    }
+    else
+    {
+        <div class="session-summary">
+            <div class="session-info">
+                <span class="session-title">@session.Venue</span>
+                <span class="session-subtitle">@session.DistrictName | @session.CircuitName | @session.TrainingDate.ToString("dd MMM yyyy")</span>
+            </div>
+        </div>
+
+        <div class="table-container">
+            <table class="attendees-table">
+                <thead>
+                    <tr>
+                        <th>Course Name</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (sessionCourses.Count == 0)
+                    {
+                        <tr>
+                            <td class="no-data">No courses assigned to this session</td>
+                        </tr>
+                    }
+                    else
+                    {
+                        @foreach (var course in sessionCourses)
+                        {
+                            <tr class="attendee-row" @onclick="() => ShowCourseModal(course)">
+                                <td>@course.CourseName</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+@* Course Details Modal *@
+@if (showCourseModal && selectedCourse != null)
+{
+    <div class="modal-backdrop" @onclick="CloseCourseDetailsModal">
+        <div class="modal-content add-attendee-modal" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <h3>@selectedCourse.CourseName</h3>
+                <button class="close-btn-x" @onclick="CloseCourseDetailsModal">×</button>
+            </div>
+
+            <div class="modal-actions">
+                <button class="btn-delete" @onclick="DeleteSelectedCourse" disabled="@isDeletingCourse">
+                    @if (isDeletingCourse)
+                    {
+                        <span>Deleting...</span>
+                    }
+                    else
+                    {
+                        <span>Delete</span>
+                    }
+                </button>
+                <button class="btn-save" @onclick="ViewAttendeesOfSelectedCourse">View List of Attendees</button>
+            </div>
+        </div>
+    </div>
+}
+
+@* Add Course Modal *@
+@if (showAddCourseModal)
+{
+    <div class="modal-backdrop" @onclick="CloseAddCourseModal">
+        <div class="modal-content create-modal" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <h3>Add Course to Session</h3>
+                <button class="close-btn-x" @onclick="CloseAddCourseModal">×</button>
+            </div>
+
+            <div class="form-group">
+                <label for="course-select">Select Course *</label>
+                <select id="course-select" class="form-control" @bind="selectedCourseId">
+                    <option value="">Choose a course</option>
+                    @foreach (var course in availableCourses)
+                    {
+                        <option value="@course.CoursesID">@course.CourseName</option>
+                    }
+                </select>
+            </div>
+
+            @if (availableCourses.Count == 0)
+            {
+                <div class="empty-state">
+                    <p>All available courses have already been added to this session.</p>
+                </div>
+            }
+
+            <div class="modal-actions">
+                <button class="btn-cancel" @onclick="CloseAddCourseModal">Cancel</button>
+                <button class="btn-save-yellow" @onclick="AddCourseToSession" disabled="@(isAddingCourse || selectedCourseId == Guid.Empty || availableCourses.Count == 0)">
+                    @if (isAddingCourse)
+                    {
+                        <span>Adding...</span>
+                    }
+                    else
+                    {
+                        <span>Save</span>
+                    }
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public Guid SessionsID { get; set; }
+
+    private SessionDto? session;
+    private List<CourseDto> sessionCourses = new();
+    private List<CourseDto> allCourses = new();
+    private List<CourseDto> availableCourses = new();
+
+    private bool showCourseModal = false;
+    private bool showAddCourseModal = false;
+    private bool isAddingCourse = false;
+    private bool isDeletingCourse = false;
+
+    private CourseDto? selectedCourse;
+    private Guid selectedCourseId = Guid.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadSession();
+        await LoadAllCourses();
+        UpdateAvailableCourses();
+    }
+
+    private async Task LoadSession()
+    {
+        try
+        {
+            session = await Http.GetFromJsonAsync<SessionDto>($"api/sessions/{SessionsID}");
+            sessionCourses = session?.Courses ?? new List<CourseDto>();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error loading session: {ex.Message}");
+            session = null;
+            sessionCourses = new List<CourseDto>();
+        }
+    }
+
+    private async Task LoadAllCourses()
+    {
+        try
+        {
+            allCourses = await Http.GetFromJsonAsync<List<CourseDto>>("api/courses") ?? new List<CourseDto>();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error loading courses: {ex.Message}");
+            allCourses = new List<CourseDto>();
+        }
+    }
+
+    private void UpdateAvailableCourses()
+    {
+        var assignedCourseIds = sessionCourses.Select(c => c.CoursesID).ToHashSet();
+        availableCourses = allCourses.Where(c => !assignedCourseIds.Contains(c.CoursesID)).ToList();
+    }
+
+    private void ShowAddCourseModal()
+    {
+        UpdateAvailableCourses();
+        selectedCourseId = Guid.Empty;
+        showAddCourseModal = true;
+    }
+
+    private void CloseAddCourseModal()
+    {
+        showAddCourseModal = false;
+        selectedCourseId = Guid.Empty;
+    }
+
+    private void ShowCourseModal(CourseDto course)
+    {
+        selectedCourse = course;
+        showCourseModal = true;
+    }
+
+    private void CloseCourseDetailsModal()
+    {
+        showCourseModal = false;
+        selectedCourse = null;
+    }
+
+    private async Task AddCourseToSession()
+    {
+        if (selectedCourseId == Guid.Empty || session == null) return;
+
+        isAddingCourse = true;
+        try
+        {
+            // Find the selected course
+            var courseToAdd = allCourses.FirstOrDefault(c => c.CoursesID == selectedCourseId);
+            if (courseToAdd == null) return;
+
+            // Add course to session courses list
+            var updatedCourses = new List<CourseDto>(sessionCourses) { courseToAdd };
+
+            // Update session with new courses
+            var updateSession = new SessionDto
+            {
+                SessionsID = session.SessionsID,
+                Venue = session.Venue,
+                TrainingDate = session.TrainingDate,
+                DistrictsID = session.DistrictsID,
+                CircuitsID = session.CircuitsID,
+                Courses = updatedCourses
+            };
+
+            var response = await Http.PutAsJsonAsync($"api/sessions/{SessionsID}", updateSession);
+
+            if (response.IsSuccessStatusCode)
+            {
+                // Update local state
+                sessionCourses.Add(courseToAdd);
+                if (session.Courses == null)
+                    session.Courses = new List<CourseDto>();
+                session.Courses.Add(courseToAdd);
+
+                // Update available courses
+                UpdateAvailableCourses();
+
+                CloseAddCourseModal();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error adding course to session: {ex.Message}");
+        }
+        finally
+        {
+            isAddingCourse = false;
+        }
+    }
+
+    private async Task DeleteSelectedCourse()
+    {
+        if (selectedCourse == null || session == null) return;
+
+        isDeletingCourse = true;
+        try
+        {
+            // Remove course from session courses list
+            var updatedCourses = sessionCourses.Where(c => c.CoursesID != selectedCourse.CoursesID).ToList();
+
+            // Update session without the deleted course
+            var updateSession = new SessionDto
+            {
+                SessionsID = session.SessionsID,
+                Venue = session.Venue,
+                TrainingDate = session.TrainingDate,
+                DistrictsID = session.DistrictsID,
+                CircuitsID = session.CircuitsID,
+                Courses = updatedCourses
+            };
+
+            var response = await Http.PutAsJsonAsync($"api/sessions/{SessionsID}", updateSession);
+
+            if (response.IsSuccessStatusCode)
+            {
+                // Update local state
+                sessionCourses.RemoveAll(c => c.CoursesID == selectedCourse.CoursesID);
+                session.Courses?.RemoveAll(c => c.CoursesID == selectedCourse.CoursesID);
+
+                // Update available courses
+                UpdateAvailableCourses();
+
+                CloseCourseDetailsModal();
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error deleting course from session: {ex.Message}");
+        }
+        finally
+        {
+            isDeletingCourse = false;
+        }
+    }
+
+    private void ViewAttendeesOfSelectedCourse()
+    {
+        if (selectedCourse == null) return;
+        NavManager.NavigateTo($"/attendees/{SessionsID}/{selectedCourse.CoursesID}");
+    }
+}

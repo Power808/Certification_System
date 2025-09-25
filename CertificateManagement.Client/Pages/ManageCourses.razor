@@ -1,0 +1,80 @@
+﻿@page "/manage-courses/{SessionId:guid}"
+@using CertificateManagement.Dtos
+@inject HttpClient Http
+@inject NavigationManager NavManager
+
+<div class="manage-courses-container">
+    <div class="manage-courses-header">
+        <h1>Manage Courses</h1>
+        <div class="header-actions">
+            <button class="btn-back" @onclick="@(() => NavManager.NavigateTo("/certificate-sessions"))">
+                ← Back to Sessions
+            </button>
+        </div>
+    </div>
+
+    @if (session != null)
+    {
+        <div class="session-summary">
+            <div class="session-info-line">
+                @session.Venue • @session.DistrictName | @session.CircuitName | @session.TrainingDate.ToString("dd MMM yyyy")
+            </div>
+            <div class="course-header">
+                <span class="course-label">Course Name</span>
+            </div>
+        </div>
+    }
+
+    @if (sessionCourses == null)
+    {
+        <div class="loading-state">
+            <p><em>Loading courses...</em></p>
+        </div>
+    }
+    else if (sessionCourses.Count == 0)
+    {
+        <div class="empty-state">
+            <p>No courses available for this session.</p>
+        </div>
+    }
+    else
+    {
+        <div class="courses-list">
+            @foreach (var sessionCourse in sessionCourses)
+            {
+                <div class="course-item" @onclick="(() => NavigateToCertificateAttendees(sessionCourse))">
+                    <span class="course-name">@sessionCourse.CourseName</span>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public Guid SessionId { get; set; }
+
+    private SessionDto? session;
+    private List<CourseDto> sessionCourses = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            // Load session details
+            session = await Http.GetFromJsonAsync<SessionDto>($"api/sessions/{SessionId}");
+
+            // Load courses for this session
+            sessionCourses = session?.Courses ?? new List<CourseDto>();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Error loading data: {ex.Message}");
+            sessionCourses = new List<CourseDto>();
+        }
+    }
+
+    private void NavigateToCertificateAttendees(CourseDto course)
+    {
+        NavManager.NavigateTo($"/certificate-attendees/{SessionId}/{course.CoursesID}");
+    }
+}

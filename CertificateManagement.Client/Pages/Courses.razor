@@ -1,0 +1,57 @@
+﻿@page "/sessions/{SessionId:guid}/courses"
+@inject NavigationManager Navigation
+
+<h2 class="text-3xl font-bold mb-4">Courses for Session</h2>
+
+<button class="btn btn-primary mb-4" @onclick="GoToAddCourse">
+    ➕ Add Course
+</button>
+
+<table class="table-auto w-full border border-gray-300 rounded-lg shadow">
+    <thead class="bg-gray-100">
+        <tr>
+            <th class="px-4 py-2 text-left">Course Name</th>
+            <th class="px-4 py-2">Actions</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var course in courses)
+        {
+            <tr class="border-b">
+                <td class="px-4 py-2">@course.CourseName</td>
+                <td class="px-4 py-2">
+                    <button class="btn btn-sm btn-secondary mr-2" @onclick="@(() => GoToAttendees(course.Id))">
+                        👥 Attendees
+                    </button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    [Parameter] public Guid SessionId { get; set; }
+
+    // Temporary placeholder data until API integration
+    private List<CourseModel> courses = new()
+    {
+        new CourseModel { Id = Guid.NewGuid(), CourseName = "Mathematics Level 1" },
+        new CourseModel { Id = Guid.NewGuid(), CourseName = "Science Fundamentals" }
+    };
+
+    private void GoToAddCourse()
+    {
+        Navigation.NavigateTo($"/sessions/{SessionId}/courses/add");
+    }
+
+    private void GoToAttendees(Guid courseId)
+    {
+        Navigation.NavigateTo($"/sessions/{SessionId}/courses/{courseId}/attendees");
+    }
+
+    private class CourseModel
+    {
+        public Guid Id { get; set; }
+        public string CourseName { get; set; } = "";
+    }
+}
